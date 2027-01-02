@@ -35,17 +35,9 @@
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=GFS+Neohellenic&family=Host+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=GFS+Neohellenic&family=Host+Grotesk:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=GFS+Neohellenic&family=Host+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" /></noscript>
   <link href="./assets/site.css" rel="stylesheet" />
-  <script>
-    if (["cgrm.xuestudios.com", "localhost", "127.0.0.1"].includes(location.hostname)) {
-      const s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-      s.async = true;
-      s.defer = true;
-      document.head.appendChild(s);
-    }
-  </script>
 </head>
 <body>
   <header class="wrap nav">
@@ -53,7 +45,7 @@
     <a href="#checks">What it checks</a>
     <a href="#benchmarks">Benchmarks</a>
     <a href="#verifier">Try it</a>
-    <a href="https://github.com/JXUE0/CGRM">GitHub</a>
+    <a href="https://github.com/Xue-Studios/CGRM">GitHub</a>
   </header>
 
   <main>
@@ -63,7 +55,7 @@
       <p class="lead">Your model reads the question. CGRM does the calculation, checks the units, and returns the number, or the reason there isn’t one.</p>
       <div class="row"><a class="btn main" href="#verifier">Try it in the browser</a><a class="btn" href="#install">Get it for Windows</a></div>
     </div>
-    <div class="plate"><img src="./assets/plates/units.png" width="1000" height="1250" alt="6,511 small squares in rows of 89. A magnifier shows the last one, in yellow"><b aria-hidden="true">6,511</b></div>
+    <div class="plate"><img src="./assets/plates/units.png" width="1000" height="1250" fetchpriority="high" alt="6,511 small squares in rows of 89. A magnifier shows the last one, in yellow"><b aria-hidden="true">6,511</b></div>
     <p class="statement">Someone said 73 × 89 + 14 is 6,510, and the model agreed. CGRM counted one <span>more.<svg class="end" viewBox="0 0 64 64" aria-hidden="true"><path fill="#161616" d="M5 36L29 2L41 12.4L26.6 32.8L44.6 48.4L35 62Z"/><path fill="#1D49B0" d="M35.24 31.52L45.8 16.56L59 28L48.44 42.96Z"/></svg></span></p>
   </div>
 
@@ -71,17 +63,17 @@
     <h2 style="max-width:11em">It checks the question before it answers</h2>
     <div class="caps">
       <div>
-        <div class="plate"><img src="./assets/plates/length-and-time.png" width="1000" height="1250" alt="A white bar above a black clock face with one white slice" loading="lazy"></div>
+        <div class="plate"><img src="./assets/plates/length-and-time.png" width="1000" height="1250" alt="A white bar above a black clock face with one white slice" loading="lazy" decoding="async"></div>
         <p class="statement">A length and a time have no <span>sum.<svg class="end" viewBox="0 0 64 64" aria-hidden="true"><path fill="#161616" d="M5 36L29 2L41 12.4L26.6 32.8L44.6 48.4L35 62Z"/><path fill="#1D49B0" d="M35.24 31.52L45.8 16.56L59 28L48.44 42.96Z"/></svg></span></p>
         <dl class="asked"><dt>Asked</dt><dd>5 m + 3 s</dd><dt>Returned</dt><dd>Refused, and it says why</dd></dl>
       </div>
       <div>
-        <div class="plate"><img src="./assets/plates/absolute-zero.png" width="1000" height="1250" alt="A red disc below a white line, with a scale of marks above it" loading="lazy"></div>
+        <div class="plate"><img src="./assets/plates/absolute-zero.png" width="1000" height="1250" alt="A red disc below a white line, with a scale of marks above it" loading="lazy" decoding="async"></div>
         <p class="statement">Nothing is colder than <span>−273.15&nbsp;°C.<svg class="end" viewBox="0 0 64 64" aria-hidden="true"><path fill="#161616" d="M5 36L29 2L41 12.4L26.6 32.8L44.6 48.4L35 62Z"/><path fill="#1D49B0" d="M35.24 31.52L45.8 16.56L59 28L48.44 42.96Z"/></svg></span></p>
         <dl class="asked"><dt>Asked</dt><dd>A gas at −300 °C</dd><dt>Returned</dt><dd>Refused before any calculation</dd></dl>
       </div>
       <div>
-        <div class="plate"><img src="./assets/plates/pendulum.png" width="1000" height="1250" alt="A pendulum swinging over a wide white band" loading="lazy"></div>
+        <div class="plate"><img src="./assets/plates/pendulum.png" width="1000" height="1250" alt="A pendulum swinging over a wide white band" loading="lazy" decoding="async"></div>
         <p class="statement">If the length is uncertain, so is the <span>time.<svg class="end" viewBox="0 0 64 64" aria-hidden="true"><path fill="#161616" d="M5 36L29 2L41 12.4L26.6 32.8L44.6 48.4L35 62Z"/><path fill="#1D49B0" d="M35.24 31.52L45.8 16.56L59 28L48.44 42.96Z"/></svg></span></p>
         <dl class="asked"><dt>Asked</dt><dd>The swing of a pendulum of 145 ± 0.4 cm</dd><dt>Returned</dt><dd>2.416 ± 0.003 s</dd></dl>
       </div>
@@ -203,7 +195,7 @@
           <textarea id="arenaPrompt" maxlength="400" oninput="updateArenaCount()" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){runArena();}" placeholder="A calculation, a physics problem, or something to draw"></textarea>
           <p class="quiet" id="arenaCharCount">0 / 400</p>
         </div>
-        <div class="cf-turnstile" data-sitekey="0x4AAAAAAHBrdBd_GXNh2Ym3" data-action="arena" data-theme="light" data-callback="onTurnstileOk" data-expired-callback="onTurnstileExpired"></div>
+        <div id="arenaTurnstile" style="min-height:65px" data-sitekey="0x4AAAAAAHBrdBd_GXNh2Ym3" data-action="arena" data-theme="light"></div>
         <div class="row" style="margin-top:0">
           <select id="arenaModel" aria-label="Model">
             <option value="llama-3.1-8b">Llama 3.1 8B</option>
@@ -236,7 +228,7 @@
   <span id="rust"></span><span id="lab"></span>
   <section class="wrap" id="install">
     <h2>Three ways to carry it</h2>
-    <p class="lead">One 3.6 MB program for Windows, with nothing else to install. <a href="https://github.com/JXUE0/CGRM/releases/latest">Download the latest version</a>, or build it from the source for other systems.</p>
+    <p class="lead">One 3.6 MB program for Windows, with nothing else to install. <a href="https://github.com/Xue-Studios/CGRM/releases/latest">Download the latest version</a>, or build it from the source for other systems.</p>
     <div class="ways">
       <div><h3>In front of a local model</h3><p>Point your chat app at CGRM, and CGRM at Ollama or Foundry Local.</p><div class="code"><button class="copy" type="button" onclick="copyCode(this)">Copy</button><pre><code>cgrm proxy --upstream http://127.0.0.1:1337/v1 --port 8765</code></pre></div></div>
       <div id="mcp"><h3>Inside Claude or Cursor</h3><p>Add it as an MCP server.</p><div class="code"><button class="copy" type="button" onclick="copyCode(this)">Copy</button><pre><code>{
@@ -255,7 +247,7 @@
    "code":"2*pi*sqrt(L/g_0)"}
 ]'</code></pre></div></div>
     </div>
-    <details><summary>Fixes that the download doesn’t have yet</summary><p>Version 1.2.0 came out on December 28, 2026. Corrections made since then, listed in the <a href="https://github.com/JXUE0/CGRM/blob/main/CHANGELOG.md">changelog</a>, will come with the next version. Until then they are in the source.</p></details>
+    <details><summary>Fixes that the download doesn’t have yet</summary><p>Version 1.2.0 came out on December 28, 2026. Corrections made since then, listed in the <a href="https://github.com/Xue-Studios/CGRM/blob/main/CHANGELOG.md">changelog</a>, will come with the next version. Until then they are in the source.</p></details>
     <details><summary>How fast it is</summary>
       <div class="scroll"><table>
         <thead><tr><th>Step</th><th>Python with PyTorch</th><th>Windows program</th></tr></thead>
@@ -291,11 +283,11 @@ Memory check  SHA-256 (W ‖ P), compared with a full replay</pre>
 
   <footer><div class="wrap">
     <span>CGRM, by Xue Studios</span>
-    <a href="https://github.com/JXUE0/CGRM">Source code</a>
-    <a href="https://github.com/JXUE0/CGRM/tree/main/benchmarks">Benchmark scripts</a>
-    <a href="https://github.com/JXUE0/CGRM-Canvas">The formulas that draw the plates</a>
-    <a href="https://github.com/JXUE0/CGRM-Lab">CGRM-Lab, the desktop app</a>
-    <a href="https://github.com/JXUE0/CGRM-Sci-LoRA">CGRM-Sci-LoRA, a model trained for CGRM</a>
+    <a href="https://github.com/Xue-Studios/CGRM">Source code</a>
+    <a href="https://github.com/Xue-Studios/CGRM/tree/main/benchmarks">Benchmark scripts</a>
+    <a href="https://github.com/Xue-Studios/CGRM-Canvas">The formulas that draw the plates</a>
+    <a href="https://github.com/Xue-Studios/CGRM-Lab">CGRM-Lab, the desktop app</a>
+    <a href="https://github.com/Xue-Studios/CGRM-Sci-LoRA">CGRM-Sci-LoRA, a model trained for CGRM</a>
     <a href="https://huggingface.co/XueStudios/CGRM-Sci-LoRA">The model on Hugging Face</a>
   </div></footer>
 
@@ -306,7 +298,7 @@ Memory check  SHA-256 (W ‖ P), compared with a full replay</pre>
       setTimeout(() => (btn.textContent = "Copy"), 1400);
     }
   </script>
-  <script src="./assets/lab.js"></script>
-  <script src="./assets/arena.js"></script>
+  <script src="./assets/lab.js" defer></script>
+  <script src="./assets/arena.js" defer></script>
 </body>
 </html>

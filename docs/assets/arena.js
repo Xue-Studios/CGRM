@@ -7,14 +7,56 @@ const ARENA_PRESETS = {
   dipole: "Electric dipole with charges +1 and -1 at x = -0.55 and x = +0.55. Compute V = 1/sqrt((0.2 + 0.55)**2 + 0.3**2) - 1/sqrt((0.2 - 0.55)**2 + 0.3**2) at (0.2, 0.3), explain the equipotential contours briefly, and draw the potential on CGRM canvas.",
   wave: "Compute 0.5 + 0.25*(cos(28*0.35) + cos(28*0.35)), the brightness where two waves meet. Explain constructive interference briefly, and draw the interference pattern of two sources on CGRM canvas."
 };
+const IS_LIVE_ARENA_HOST = ["cgrm.xuestudios.com", "localhost", "127.0.0.1"].includes(location.hostname);
 let turnstileToken = "";
+let turnstileWidgetId = null;
+let turnstileLoadState = "idle"; // idle | loading | ready | error
+
 function onTurnstileOk(token) {
   turnstileToken = token;
-  document.getElementById("arenaStatus").textContent = "Ready to run.";
+  const status = document.getElementById("arenaStatus");
+  if (status) status.textContent = "Ready to run.";
 }
 function onTurnstileExpired() {
   turnstileToken = "";
-  document.getElementById("arenaStatus").textContent = "The human check expired. Please do it again.";
+  const status = document.getElementById("arenaStatus");
+  if (status) status.textContent = "The human check expired. Please do it again.";
+}
+function onTurnstileError() {
+  turnstileToken = "";
+  turnstileLoadState = "error";
+  const status = document.getElementById("arenaStatus");
+  if (status) status.textContent = "The human check could not load. If you use a script blocker, allow challenges.cloudflare.com for this comparison.";
+}
+function renderTurnstileWidget() {
+  const slot = document.getElementById("arenaTurnstile");
+  if (!slot || !window.turnstile || turnstileWidgetId !== null) return;
+  turnstileLoadState = "ready";
+  turnstileWidgetId = window.turnstile.render(slot, {
+    sitekey: slot.dataset.sitekey,
+    action: slot.dataset.action || "arena",
+    theme: slot.dataset.theme || "light",
+    callback: onTurnstileOk,
+    "expired-callback": onTurnstileExpired,
+    "error-callback": onTurnstileError,
+  });
+}
+window.onTurnstileApiReady = renderTurnstileWidget;
+
+function ensureTurnstileLoaded() {
+  if (!IS_LIVE_ARENA_HOST || turnstileWidgetId !== null) return;
+  if (window.turnstile) { renderTurnstileWidget(); return; }
+  if (turnstileLoadState === "loading") return;
+  turnstileLoadState = "loading";
+  const existing = document.getElementById("cgrmTurnstileApi");
+  if (existing) existing.remove();
+  const s = document.createElement("script");
+  s.id = "cgrmTurnstileApi";
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiReady";
+  s.async = true;
+  s.defer = true;
+  s.onerror = onTurnstileError;
+  document.head.appendChild(s);
 }
 function cleanLatexForDisplay(txt) {
   return String(txt || "")
@@ -388,6 +430,7 @@ function updateArenaCount() {
 function setArenaPreset(key) {
   document.getElementById("arenaPrompt").value = ARENA_PRESETS[key];
   updateArenaCount();
+  ensureTurnstileLoaded();
 }
 function clearArena() {
   document.getElementById("arenaPrompt").value = "";
@@ -460,7 +503,12 @@ async function runArena() {
   const btn = document.getElementById("arenaRunBtn");
   const status = document.getElementById("arenaStatus");
   if (!prompt) { status.textContent = "Write a problem or pick an example first."; return; }
-  if (!turnstileToken) { status.textContent = "Waiting for the human check to finish."; return; }
+  if (!turnstileToken) {
+    const wasError = turnstileLoadState === "error";
+    ensureTurnstileLoaded();
+    status.textContent = wasError ? "Retrying the human check..." : "Waiting for the human check to finish.";
+    return;
+  }
   btn.disabled = true; btn.textContent = "Running...";
   document.getElementById("arenaSummary").classList.remove("show");
   status.textContent = "Asking the same model twice, once alone and once with CGRM.";
@@ -478,7 +526,7 @@ async function runArena() {
       body: JSON.stringify({ prompt, model, turnstile_token: turnstileToken })
     });
     const data = await resp.json();
-    if (window.turnstile) { window.turnstile.reset(); turnstileToken = ""; }
+    if (window.turnstile && turnstileWidgetId !== null) { window.turnstile.reset(turnstileWidgetId); turnstileToken = ""; }
     if (!resp.ok || !data.ok) {
       status.textContent = `Blocked (${resp.status}): ${data.error || "Request rejected"}`;
       document.getElementById("arenaSoloOut").textContent = data.error || "Error";
@@ -531,7 +579,27 @@ async function runArena() {
 }
 
 // The live comparison needs this site's server, so elsewhere it links back here.
-if (!["cgrm.xuestudios.com", "localhost", "127.0.0.1"].includes(location.hostname)) {
+if (!IS_LIVE_ARENA_HOST) {
   document.getElementById("arenaLive").hidden = true;
   document.getElementById("arenaAway").hidden = false;
+} else {
+  const arenaSection = document.getElementById("arena");
+  const arenaLive = document.getElementById("arenaLive");
+  if (arenaLive) {
+    arenaLive.addEventListener("pointerdown", ensureTurnstileLoaded, { once: true, passive: true });
+    arenaLive.addEventListener("focusin", ensureTurnstileLoaded, { once: true });
+  }
+  if (location.hash === "#arena") ensureTurnstileLoaded();
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#arena") ensureTurnstileLoaded();
+  });
+  if (arenaSection && "IntersectionObserver" in window) {
+    const obs = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        obs.disconnect();
+        ensureTurnstileLoaded();
+      }
+    }, { rootMargin: "0px" });
+    obs.observe(arenaSection);
+  }
 }
