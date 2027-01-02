@@ -86,6 +86,7 @@ pub fn format_dims(dims: Dims) -> String {
         [2, 1, -3, -1, 0, 0, 0] => Some("V"),
         [-2, -1, 4, 2, 0, 0, 0] => Some("F"),
         [2, 1, -3, -2, 0, 0, 0] => Some("ohm"),
+        [-2, -1, 3, 2, 0, 0, 0] => Some("S"),
         [0, 1, -2, -1, 0, 0, 0] => Some("T"),
         [2, 1, -2, -1, 0, 0, 0] => Some("Wb"),
         [2, 1, -2, -2, 0, 0, 0] => Some("H"),
@@ -170,10 +171,12 @@ fn lookup_base_atom(sym: &str) -> Option<(f64, Dims, bool)> {
         "V" => Some((1.0, [2, 1, -3, -1, 0, 0, 0], true)),
         "F" => Some((1.0, [-2, -1, 4, 2, 0, 0, 0], true)),
         "ohm" => Some((1.0, [2, 1, -3, -2, 0, 0, 0], true)),
+        "S" => Some((1.0, [-2, -1, 3, 2, 0, 0, 0], true)),
         "T" => Some((1.0, [0, 1, -2, -1, 0, 0, 0], true)),
         "Wb" => Some((1.0, [2, 1, -2, -1, 0, 0, 0], true)),
         "H" => Some((1.0, [2, 1, -2, -2, 0, 0, 0], true)),
         "eV" => Some((1.602176634e-19, [2, 1, -2, 0, 0, 0, 0], true)),
+        "rpm" => Some((2.0 * PI / 60.0, [0, 0, -1, 0, 0, 0, 0], false)),
         "L" => Some((1e-3, [3, 0, 0, 0, 0, 0, 0], true)),
         "atm" => Some((101325.0, [-1, 1, -2, 0, 0, 0, 0], false)),
         "bar" => Some((1e5, [-1, 1, -2, 0, 0, 0, 0], true)),
@@ -190,6 +193,8 @@ fn lookup_base_atom(sym: &str) -> Option<(f64, Dims, bool)> {
 
 fn lookup_prefix(c: char) -> Option<f64> {
     match c {
+        'a' => Some(1e-18),
+        'f' => Some(1e-15),
         'p' => Some(1e-12),
         'n' => Some(1e-9),
         'u' | 'µ' => Some(1e-6),
@@ -289,6 +294,7 @@ fn plain_signs(s: &str) -> String {
             '·' | '⋅' | '×' => out.push(' '),
             'μ' => out.push('µ'),
             'Ω' | '\u{2126}' => out.push_str("ohm"),
+            'Å' | '\u{212B}' => out.push_str("Angstrom"),
             _ => out.push(c),
         }
     }

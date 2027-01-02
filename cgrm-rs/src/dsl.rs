@@ -28,6 +28,12 @@ const DATA_FUNCS: &[(&str, usize)] = &[
     ("t_test_paired", 2),
     ("chi2_test", 2),
     ("anova", 0),
+    ("c_mag", 1),
+    ("c_phase", 1),
+    ("c_conj", 1),
+    ("c_mul", 2),
+    ("c_div", 2),
+    ("solve_linear", 2),
 ];
 const FIT_CURVE_USAGE: &str =
     "fit_curve(y, model, a=1, b=2) expects the y data, a model that uses the x data, and starting values.";

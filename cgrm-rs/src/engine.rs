@@ -1255,8 +1255,26 @@ impl CgrmEngine {
             ));
         };
         if values.len() == 1 {
+            if matches!(name, "c_mag" | "c_phase") {
+                let (val, dims) = data::complex_unary_scalar(name, first)?;
+                return Ok(from_dual(val, dims));
+            }
+            if name == "c_conj" {
+                return data::complex_conj(first).map(EvalValue::List);
+            }
             let (val, dims) = self.with_notes(|notes| data::summarize(name, first, notes))?;
             return Ok(from_dual(val, dims));
+        }
+        if matches!(name, "c_mul" | "c_div" | "solve_linear") {
+            let EvalValue::List(second) = &values[1] else {
+                return Err(CgrmError::new("ERR_DOMAIN", format!("{name}() needs two lists."), None));
+            };
+            let out = if name == "solve_linear" {
+                data::solve_linear(first, second)?
+            } else {
+                data::complex_binary(name, first, second)?
+            };
+            return Ok(EvalValue::List(out));
         }
         self.spend_steps(self.names_in_memory())?;
         let sigmas = self.merged_sigmas();

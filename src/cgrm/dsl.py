@@ -31,6 +31,7 @@ _VARIADIC_FUNCS = frozenset({"add_mod32", "bit_xor", "bit_and", "bit_or", "min",
 _DATA_FUNCS = {
     "len": 1, "sum": 1, "mean": 1, "median": 1, "stdev": 1, "variance": 1, "pstdev": 1, "pvariance": 1, "sem": 1,
     "fit_line": 2, "fit_poly": 3, "t_test": 2, "t_test_pooled": 2, "t_test_paired": 2, "chi2_test": 2, "anova": None,
+    "c_mag": 1, "c_phase": 1, "c_conj": 1, "c_mul": 2, "c_div": 2, "solve_linear": 2,
 }
 _FIT_CURVE_USAGE = "fit_curve(y, model, a=1, b=2) expects the y data, a model that uses the x data, and starting values."
 MAX_FIT_PARAMS = 10

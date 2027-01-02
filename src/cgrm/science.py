@@ -93,6 +93,7 @@ _CANONICAL_DIMS: dict[Dims, str] = {
     (2, 1, -3, -1, 0, 0, 0): "V",
     (-2, -1, 4, 2, 0, 0, 0): "F",
     (2, 1, -3, -2, 0, 0, 0): "ohm",
+    (-2, -1, 3, 2, 0, 0, 0): "S",
     (0, 1, -2, -1, 0, 0, 0): "T",
     (2, 1, -2, -1, 0, 0, 0): "Wb",
     (2, 1, -2, -2, 0, 0, 0): "H",
@@ -159,10 +160,12 @@ _UNIT_ATOMS: dict[str, tuple[float, Dims, bool]] = {
     "V": (1.0, (2, 1, -3, -1, 0, 0, 0), True),
     "F": (1.0, (-2, -1, 4, 2, 0, 0, 0), True),
     "ohm": (1.0, (2, 1, -3, -2, 0, 0, 0), True),
+    "S": (1.0, (-2, -1, 3, 2, 0, 0, 0), True),
     "T": (1.0, (0, 1, -2, -1, 0, 0, 0), True),
     "Wb": (1.0, (2, 1, -2, -1, 0, 0, 0), True),
     "H": (1.0, (2, 1, -2, -2, 0, 0, 0), True),
     "eV": (1.602176634e-19, (2, 1, -2, 0, 0, 0, 0), True),
+    "rpm": (2.0 * math.pi / 60.0, (0, 0, -1, 0, 0, 0, 0), False),
     "L": (1e-3, (3, 0, 0, 0, 0, 0, 0), True),
     "atm": (101325.0, (-1, 1, -2, 0, 0, 0, 0), False),
     "bar": (1e5, (-1, 1, -2, 0, 0, 0, 0), True),
@@ -187,6 +190,8 @@ for _word, _name in {
     _UNIT_ATOMS[_word] = _UNIT_ATOMS[_name]
 
 _SI_PREFIXES: dict[str, float] = {
+    "a": 1e-18,
+    "f": 1e-15,
     "p": 1e-12,
     "n": 1e-9,
     "u": 1e-6,
@@ -201,7 +206,7 @@ _SI_PREFIXES: dict[str, float] = {
 }
 
 # A dot or a space between units is a product, as in SI.
-_UNIT_SIGNS = str.maketrans({"·": " ", "⋅": " ", "×": " ", "μ": "µ", "Ω": "ohm", "\u2126": "ohm"})
+_UNIT_SIGNS = str.maketrans({"·": " ", "⋅": " ", "×": " ", "μ": "µ", "Ω": "ohm", "\u2126": "ohm", "Å": "Angstrom", "\u212b": "Angstrom"})
 _SUPERSCRIPTS = str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "-0123456789")
 _SUPERSCRIPT_RX = re.compile("[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+")
 

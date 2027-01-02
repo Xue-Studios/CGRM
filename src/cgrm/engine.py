@@ -13,7 +13,19 @@ from typing import Any, Union
 import torch
 import torch.nn.functional as F
 
-from cgrm.data import START_UNIT_HINT, DataList, Record, fit_curve, fit_polynomial, hypothesis_test, summarize
+from cgrm.data import (
+    START_UNIT_HINT,
+    DataList,
+    Record,
+    complex_binary,
+    complex_conj,
+    complex_unary_scalar,
+    fit_curve,
+    fit_polynomial,
+    hypothesis_test,
+    solve_linear,
+    summarize,
+)
 from cgrm.dsl import (
     DataCallNode,
     DSLStatement,
@@ -975,8 +987,17 @@ class CGRMEngine:
             )
         try:
             if len(args) == 1:
+                if name in ("c_mag", "c_phase"):
+                    val, dims = complex_unary_scalar(name, args[0])
+                    return _wrap_qty(val if val.uncertain else val.val, dims)
+                if name == "c_conj":
+                    return complex_conj(args[0])
                 val, dims = summarize(name, args[0], self._note)
                 return _wrap_qty(val if val.uncertain else val.val, dims)
+            if name in ("c_mul", "c_div", "solve_linear"):
+                if not isinstance(args[1], DataList):
+                    raise _DomainError(f"{name}() needs two lists.")
+                return solve_linear(args[0], args[1]) if name == "solve_linear" else complex_binary(name, args[0], args[1])
             sigmas = self._merged_sigmas()
             if name in ("fit_line", "fit_poly"):
                 if not isinstance(args[1], DataList):

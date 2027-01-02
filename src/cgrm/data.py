@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from cgrm import stats
 from cgrm.dual import DualNumber
-from cgrm.science import ZERO_DIMS, DimensionError, Dims, dims_scale, dims_sub, format_dims
+from cgrm.science import ZERO_DIMS, DimensionError, Dims, dims_add, dims_scale, dims_sub, format_dims
 from cgrm.special import chi2_upper
 
 Sigmas = dict[str, float]
@@ -323,3 +323,89 @@ def hypothesis_test(name: str, args: Sequence[DataList | tuple[DualNumber, Dims]
     how = "equal variances (Student)" if pooled else "unequal variances (Welch)"
     note(f"{name}: two-sided, independent samples with {how}; assumes normal data")
     return _test_record(stats.t_two_samples(a, b, pooled), first.dims)
+
+
+# =====================================================================
+# Complex / phasor algebra on 2-element SI lists [re, im] and linear systems
+# =====================================================================
+
+
+def _require_complex(name: str, z: DataList) -> tuple[DualNumber, DualNumber]:
+    if len(z.items) != 2:
+        raise ValueError(f"{name}() expects a 2-element complex list [re, im].")
+    return z.items[0], z.items[1]
+
+
+def complex_unary_scalar(name: str, z: DataList) -> tuple[DualNumber, Dims]:
+    re, im = _require_complex(name, z)
+    if name == "c_mag":
+        return re.mul(re).add(im.mul(im)).sqrt(), z.dims
+    if name == "c_phase":
+        return im.atan2(re), ZERO_DIMS
+    raise ValueError(f"Unknown complex scalar function '{name}'.")
+
+
+def complex_conj(z: DataList) -> DataList:
+    re, im = _require_complex("c_conj", z)
+    return DataList([re, im.neg()], z.dims)
+
+
+def complex_binary(name: str, z1: DataList, z2: DataList) -> DataList:
+    a, b = _require_complex(name, z1)
+    c, d = _require_complex(name, z2)
+    if name == "c_mul":
+        dims = dims_add(z1.dims, z2.dims)
+        re = a.mul(c).sub(b.mul(d))
+        im = a.mul(d).add(b.mul(c))
+        return DataList([re, im], dims)
+    if name == "c_div":
+        dims = dims_sub(z1.dims, z2.dims)
+        denom = c.mul(c).add(d.mul(d))
+        if denom.val == 0.0 or not math.isfinite(denom.val):
+            raise ValueError("division by zero complex number [0, 0].")
+        re = a.mul(c).add(b.mul(d)).div(denom)
+        im = b.mul(c).sub(a.mul(d)).div(denom)
+        return DataList([re, im], dims)
+    raise ValueError(f"Unknown complex binary function '{name}'.")
+
+
+def solve_linear(a_list: DataList, b_list: DataList) -> DataList:
+    """Exact Gaussian elimination with partial pivoting on DualNumbers (propagates SI units and RSS uncertainty)."""
+    n = len(b_list.items)
+    if n == 0 or n > 16:
+        raise ValueError("system size n must be in 1..16.")
+    if len(a_list.items) != n * n:
+        raise ValueError(
+            f"matrix A must have n*n = {n * n} entries in row-major order for length-{n} vector b, got {len(a_list.items)}."
+        )
+    dims = dims_sub(b_list.dims, a_list.dims)
+    mat = [list(a_list.items[r * n : (r + 1) * n]) for r in range(n)]
+    rhs = list(b_list.items)
+    scale = max((abs(v.val) for v in a_list.items), default=0.0)
+    if scale == 0.0 or not math.isfinite(scale):
+        raise ValueError("matrix A is zero or non-finite.")
+
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(mat[r][col].val))
+        best = abs(mat[piv][col].val)
+        if best <= 1e-12 * scale or not math.isfinite(best):
+            raise ValueError("matrix A is singular or ill-conditioned.")
+        if piv != col:
+            mat[col], mat[piv] = mat[piv], mat[col]
+            rhs[col], rhs[piv] = rhs[piv], rhs[col]
+        diag = mat[col][col]
+        for r in range(col + 1, n):
+            if mat[r][col].val == 0.0 and not mat[r][col].uncertain:
+                continue
+            factor = mat[r][col].div(diag)
+            for c in range(col, n):
+                mat[r][c] = mat[r][c].sub(factor.mul(mat[col][c]))
+            rhs[r] = rhs[r].sub(factor.mul(rhs[col]))
+
+    x: list[DualNumber] = [DualNumber.const(0.0)] * n
+    for r in range(n - 1, -1, -1):
+        total = rhs[r]
+        for c in range(r + 1, n):
+            total = total.sub(mat[r][c].mul(x[c]))
+        x[r] = total.div(mat[r][r])
+    return DataList(x, dims)

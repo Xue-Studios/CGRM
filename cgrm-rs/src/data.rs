@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::dual::DualNumber;
 use crate::schema::CgrmError;
-use crate::science::{dims_scale, dims_sub, format_dims, Dims, ZERO_DIMS};
+use crate::science::{dims_add, dims_scale, dims_sub, format_dims, Dims, ZERO_DIMS};
 use crate::special::chi2_upper;
 use crate::spread::{Effort, NoSpread};
 use crate::stats::{self, Fit, ModelError, TestResult};
@@ -533,4 +533,142 @@ pub fn hypothesis_test(
     let result = result.map_err(failed)?;
     add_note(notes, format!("{name}: {note}"));
     Ok(t_record(result, first.dims))
+}
+
+// =====================================================================
+// Complex / phasor algebra on 2-element SI lists [re, im] and linear systems
+// =====================================================================
+
+fn require_complex<'a>(name: &str, z: &'a DataList) -> Result<(&'a DualNumber, &'a DualNumber), CgrmError> {
+    if z.items.len() != 2 {
+        return Err(domain(format!("{name}() expects a 2-element complex list [re, im].")));
+    }
+    Ok((&z.items[0], &z.items[1]))
+}
+
+pub fn complex_unary_scalar(name: &str, z: &DataList) -> Result<(DualNumber, Dims), CgrmError> {
+    let (re, im) = require_complex(name, z)?;
+    let failed = |m: String| domain(format!("{name}(): {m}"));
+    match name {
+        "c_mag" => {
+            let r2 = re.mul(re).map_err(failed)?;
+            let i2 = im.mul(im).map_err(failed)?;
+            let sum = r2.add(&i2).map_err(failed)?;
+            let mag = sum.function("sqrt").unwrap().map_err(failed)?;
+            Ok((mag, z.dims))
+        }
+        "c_phase" => {
+            let ph = im.atan2(re).map_err(failed)?;
+            Ok((ph, ZERO_DIMS))
+        }
+        _ => Err(domain(format!("Unknown complex scalar function '{name}'."))),
+    }
+}
+
+pub fn complex_conj(z: &DataList) -> Result<DataList, CgrmError> {
+    let (re, im) = require_complex("c_conj", z)?;
+    let neg_im = im.neg().map_err(|m| domain(format!("c_conj(): {m}")))?;
+    Ok(DataList { items: vec![re.clone(), neg_im], dims: z.dims })
+}
+
+pub fn complex_binary(name: &str, z1: &DataList, z2: &DataList) -> Result<DataList, CgrmError> {
+    let (a, b) = require_complex(name, z1)?;
+    let (c, d) = require_complex(name, z2)?;
+    let failed = |m: String| domain(format!("{name}(): {m}"));
+    match name {
+        "c_mul" => {
+            let dims = dims_add(z1.dims, z2.dims).map_err(mismatch)?;
+            let ac = a.mul(c).map_err(failed)?;
+            let bd = b.mul(d).map_err(failed)?;
+            let ad = a.mul(d).map_err(failed)?;
+            let bc = b.mul(c).map_err(failed)?;
+            let re = ac.sub(&bd).map_err(failed)?;
+            let im = ad.add(&bc).map_err(failed)?;
+            Ok(DataList { items: vec![re, im], dims })
+        }
+        "c_div" => {
+            let dims = dims_sub(z1.dims, z2.dims).map_err(mismatch)?;
+            let c2 = c.mul(c).map_err(failed)?;
+            let d2 = d.mul(d).map_err(failed)?;
+            let denom = c2.add(&d2).map_err(failed)?;
+            if denom.val == 0.0 || !denom.val.is_finite() {
+                return Err(domain("c_div(): division by zero complex number [0, 0]."));
+            }
+            let ac = a.mul(c).map_err(failed)?;
+            let bd = b.mul(d).map_err(failed)?;
+            let bc = b.mul(c).map_err(failed)?;
+            let ad = a.mul(d).map_err(failed)?;
+            let re = ac.add(&bd).map_err(failed)?.div(&denom).map_err(failed)?;
+            let im = bc.sub(&ad).map_err(failed)?.div(&denom).map_err(failed)?;
+            Ok(DataList { items: vec![re, im], dims })
+        }
+        _ => Err(domain(format!("Unknown complex binary function '{name}'."))),
+    }
+}
+
+/// Exact Gaussian elimination with partial pivoting on DualNumbers (propagates SI units and RSS uncertainty).
+pub fn solve_linear(a_list: &DataList, b_list: &DataList) -> Result<DataList, CgrmError> {
+    let n = b_list.items.len();
+    if n == 0 || n > 16 {
+        return Err(domain("solve_linear(): system size n must be in 1..16."));
+    }
+    if a_list.items.len() != n * n {
+        return Err(domain(format!(
+            "solve_linear(): matrix A must have n*n = {} entries in row-major order for length-{n} vector b, got {}.",
+            n * n,
+            a_list.items.len()
+        )));
+    }
+    let dims = dims_sub(b_list.dims, a_list.dims).map_err(mismatch)?;
+    let failed = |m: String| domain(format!("solve_linear(): {m}"));
+
+    let mut mat: Vec<Vec<DualNumber>> = (0..n).map(|r| a_list.items[r * n..(r + 1) * n].to_vec()).collect();
+    let mut rhs: Vec<DualNumber> = b_list.items.clone();
+    let scale = a_list.items.iter().fold(0.0_f64, |acc, v| acc.max(v.val.abs()));
+    if scale == 0.0 || !scale.is_finite() {
+        return Err(domain("solve_linear(): matrix A is zero or non-finite."));
+    }
+
+    for col in 0..n {
+        let mut piv = col;
+        let mut best = mat[col][col].val.abs();
+        for r in (col + 1)..n {
+            let v = mat[r][col].val.abs();
+            if v > best {
+                best = v;
+                piv = r;
+            }
+        }
+        if best <= 1e-12 * scale || !best.is_finite() {
+            return Err(domain("solve_linear(): matrix A is singular or ill-conditioned."));
+        }
+        if piv != col {
+            mat.swap(col, piv);
+            rhs.swap(col, piv);
+        }
+        let diag = mat[col][col].clone();
+        for r in (col + 1)..n {
+            if mat[r][col].val == 0.0 && !mat[r][col].uncertain() {
+                continue;
+            }
+            let factor = mat[r][col].div(&diag).map_err(failed)?;
+            for c in col..n {
+                let prod = factor.mul(&mat[col][c]).map_err(failed)?;
+                mat[r][c] = mat[r][c].sub(&prod).map_err(failed)?;
+            }
+            let prod_b = factor.mul(&rhs[col]).map_err(failed)?;
+            rhs[r] = rhs[r].sub(&prod_b).map_err(failed)?;
+        }
+    }
+
+    let mut x = vec![DualNumber::constant(0.0); n];
+    for r in (0..n).rev() {
+        let mut sum = rhs[r].clone();
+        for c in (r + 1)..n {
+            let prod = mat[r][c].mul(&x[c]).map_err(failed)?;
+            sum = sum.sub(&prod).map_err(failed)?;
+        }
+        x[r] = sum.div(&mat[r][r]).map_err(failed)?;
+    }
+    Ok(DataList { items: x, dims })
 }
